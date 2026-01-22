@@ -1,12 +1,12 @@
 import os
+from datetime import date, datetime
 
-from fastapi import FastAPI, Query
-from datetime import datetime, date
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Query
 
 from app.parser import select_best_tariff
 from app.repository import GoogleSheetsRepository
 from app.service import get_sheets_service
-from dotenv import load_dotenv
 
 load_dotenv()
 
@@ -17,21 +17,31 @@ SHEET_NAME = os.getenv("SHEET_NAME")
 
 service = get_sheets_service("key.json")
 repo = GoogleSheetsRepository(
-    service=service,
-    spreadsheet_id=SPREADSHEET_ID,
-    sheet_name=SHEET_NAME
+    service=service, spreadsheet_id=SPREADSHEET_ID, sheet_name=SHEET_NAME
 )
 
-def format_date(value: str) -> date:
-    return datetime.strptime(value, "%d.%m.%Y").date()
+
+def parse_date(value: str) -> date:
+    try:
+        return datetime.strptime(value, "%d.%m.%Y").date()
+    except ValueError:
+        raise HTTPException(
+            status_code=422, detail=f"Invalid date format: {value}. Expected DD.MM.YYYY"
+        )
+
 
 @app.get("/prices")
 def get_prices(
     date_from: str = Query(..., example="01.01.2026"),
-    date_to: str = Query(..., example="31.01.2026")
+    date_to: str = Query(..., example="31.01.2026"),
 ):
-    date_from = format_date(date_from)
-    date_to = format_date(date_to)
+    date_from = parse_date(date_from)
+    date_to = parse_date(date_to)
+
+    if date_from > date_to:
+        raise HTTPException(
+            status_code=422, detail="date_from must be less than or equal to date_to"
+        )
 
     calendar, prices = repo.read_all()
 
@@ -46,11 +56,8 @@ def get_prices(
     return {
         "tariff_name": best_tariff,
         "categories": [
-            {
-                "category_name": category.strip(),
-                "price": price
-            }
+            {"category_name": category.strip(), "price": price}
             for category, price in prices[best_tariff].items()
         ],
-        "min_price": min_price
+        "min_price": min_price,
     }

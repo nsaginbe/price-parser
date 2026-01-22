@@ -1,22 +1,30 @@
-def tariff_priority(tariff: str) -> int:
-    return int(tariff.replace("BAR-", ""))
+import re
+
+from fastapi import HTTPException
+
+BAR_PATTERN = re.compile(r"^BAR-(\d+(?:\.\d+)?)$")
 
 
-def is_valid_price(value: str) -> bool:
-    return value not in ("", "x", "0", None)
+def tariff_priority(tariff: str) -> float:
+    """
+    BAR-1     -> 1.0
+    BAR-2.1   -> 2.1
+    BAR-10.5  -> 10.5
+    """
+    match = BAR_PATTERN.match(tariff)
+    if not match:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Invalid tariff format: {tariff}. Expected BAR-<number>",
+        )
+    return float(match.group(1))
 
 
 def normalize_price(value: str) -> int | None:
     if not value:
         return None
 
-    value = (
-        value
-        .strip()
-        .lower()
-        .replace("\xa0", "")
-        .replace(" ", "")
-    )
+    value = value.strip().lower().replace("\xa0", "").replace(" ", "")
 
     if not value.isdigit():
         return None
@@ -25,8 +33,12 @@ def normalize_price(value: str) -> int | None:
     return price if price > 0 else None
 
 
-
 def select_best_tariff(tariffs_by_date, prices):
+    if not tariffs_by_date:
+        raise HTTPException(
+            status_code=404, detail="No tariffs found in given date range"
+        )
+
     unique_tariffs = list(dict.fromkeys(tariffs_by_date))
 
     best_tariff = None
@@ -52,6 +64,9 @@ def select_best_tariff(tariffs_by_date, prices):
                 best_price = price
                 best_tariff = tariff
 
+    if best_tariff is None:
+        raise HTTPException(
+            status_code=404, detail="No valid prices found for tariffs in given range"
+        )
+
     return best_tariff, best_price
-
-
