@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  price-parser:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: price-parser
+    ports:
+      - "8000:8000"
+    environment:
+      - SPREADSHEET_ID=${SPREADSHEET_ID}
+      - SHEET_NAME=${SHEET_NAME}
+    volumes:
+      - ./key.json:/app/key.json:ro
+      - ./app:/app/app
+    restart: unless-stopped
