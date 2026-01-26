@@ -7,7 +7,7 @@ services:
       dockerfile: Dockerfile
     container_name: price-parser
     ports:
-      - "8001:8000"
+      - "8003:8003"
     environment:
       - SPREADSHEET_ID=${SPREADSHEET_ID}
       - SHEET_NAME=${SHEET_NAME}
